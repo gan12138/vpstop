@@ -9,6 +9,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/mattn/go-runewidth"
 
 	"chachanide/internal/provider"
 )
@@ -136,6 +138,7 @@ func TestAppFilesViewRender(t *testing.T) {
 	}
 	forbidden := []string{"▸", "▾", "★", "●", "…"}
 
+	ea := &runewidth.Condition{EastAsianWidth: true}
 	for _, sz := range sizes {
 		app.width = sz.w
 		app.height = sz.h
@@ -155,6 +158,14 @@ func TestAppFilesViewRender(t *testing.T) {
 		for idx, ln := range lines {
 			if lw := lipgloss.Width(ln); lw > sz.w {
 				t.Fatalf("%dx%d: line %d width %d exceeds terminal width %d", sz.w, sz.h, idx, lw, sz.w)
+			}
+			for _, r := range ansi.Strip(ln) {
+				if r >= 0x2500 && r <= 0x257F {
+					continue // box-drawing border runes
+				}
+				if ea.RuneWidth(r) != runewidth.RuneWidth(r) {
+					t.Fatalf("%dx%d: line %d contains East-Asian ambiguous rune %q (U+%04X)", sz.w, sz.h, idx, r, r)
+				}
 			}
 		}
 		if !strings.Contains(lines[len(lines)-1], "[Tab]") {

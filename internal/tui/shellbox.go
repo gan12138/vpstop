@@ -68,6 +68,27 @@ func sanitizeShellLine(s string) string {
 			b.WriteByte('?')
 			continue
 		}
+		// Normalize common East-Asian Ambiguous punctuation/arrows that expand to 2 cols on Windows conhost.
+		switch r {
+		case '…':
+			b.WriteString("..")
+			continue
+		case '—', '–':
+			b.WriteByte('-')
+			continue
+		case '→':
+			b.WriteString("->")
+			continue
+		case '←':
+			b.WriteString("<-")
+			continue
+		case '↑':
+			b.WriteByte('^')
+			continue
+		case '↓':
+			b.WriteByte('v')
+			continue
+		}
 		b.WriteRune(r)
 	}
 	return b.String()
