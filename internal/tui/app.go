@@ -20,8 +20,19 @@ const (
 	modalNone modalMode = iota
 	modalConfirmStop
 	modalConfirmRestart
+	modalConfirmDelete
+	modalInputPrompt
 	modalDiag
 	modalHelp
+)
+
+type inputPromptKind int
+
+const (
+	inputNone inputPromptKind = iota
+	inputRename
+	inputNewFile
+	inputNewDir
 )
 
 type tickMsg time.Time
@@ -79,6 +90,15 @@ type App struct {
 	modal       modalMode
 	modalTarget model.ManagedItem
 
+	filesMode       bool
+	fm              *fileManager
+	shell           *shellBox
+	deleteTarget    fileEntry
+	promptKind      inputPromptKind
+	promptValue     string
+	promptTargetDir string
+	promptOldPath   string
+
 	statusMsg   string
 	statusIsErr bool
 	loading     bool
@@ -102,6 +122,7 @@ func NewApp(reg *provider.Registry, demoMode bool, interval time.Duration, lang 
 		loading:  true,
 		width:    100,
 		height:   30,
+		shell:    newShellBox(),
 	}
 }
 
@@ -181,7 +202,17 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.statusMsg = msg.message
 			a.statusIsErr = false
 		}
+		if a.filesMode && a.fm != nil {
+			_ = a.fm.loadDir(a.fm.cwd)
+			a.fm.rebuildTree()
+		}
 		return a, a.cmdRefresh(true)
+
+	case shellExecFinishedMsg:
+		return a.handleShellExecFinished(msg)
+
+	case tea.MouseMsg:
+		return a.handleMouse(msg)
 
 	case tea.KeyMsg:
 		return a.handleKey(msg)
@@ -193,6 +224,10 @@ func (a *App) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 
 	if key == "ctrl+c" {
+		if a.filesMode && a.shell != nil && a.shell.running && a.shell.cancel != nil {
+			a.shell.cancel()
+			return a, nil
+		}
 		return a, tea.Quit
 	}
 
@@ -214,12 +249,22 @@ func (a *App) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return a, nil
 
+		case modalConfirmDelete:
+			return a.handleDeleteModalKey(key)
+
+		case modalInputPrompt:
+			return a.handleInputPromptKey(msg)
+
 		case modalDiag, modalHelp:
 			if key == "esc" || key == "q" || key == "d" || key == "?" || key == "enter" {
 				a.modal = modalNone
 			}
 			return a, nil
 		}
+	}
+
+	if a.filesMode {
+		return a.handleFilesKey(msg)
 	}
 
 	// 2. Inline search mode
@@ -327,6 +372,16 @@ func (a *App) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return a.triggerLogs()
 	case "c":
 		return a.triggerShell()
+	case "f":
+		startDir := ""
+		if sel, ok := a.currentItem(); ok && sel.CWD != "" {
+			startDir = sel.CWD
+		}
+		a.enterFilesMode(startDir)
+		return a, nil
+	case "F":
+		a.enterFilesMode("")
+		return a, nil
 	case "s":
 		if sel, ok := a.currentItem(); ok {
 			if !sel.Caps.Stop {
@@ -625,6 +680,10 @@ func (a *App) View() string {
 	b.WriteByte('\n')
 	b.WriteString(a.renderTabs())
 	b.WriteByte('\n')
+	if a.filesMode {
+		b.WriteString(a.renderFilesView())
+		return b.String()
+	}
 	b.WriteString(a.renderTable())
 	b.WriteByte('\n')
 	b.WriteString(a.renderDetailPanel())
@@ -670,11 +729,17 @@ func (a *App) renderTabs() string {
 	var parts []string
 	for i, t := range a.tabs {
 		label := fmt.Sprintf("%s(%d)", a.msg.TabLabel(t), counts[t])
-		if i == a.activeTab {
+		if !a.filesMode && i == a.activeTab {
 			parts = append(parts, tabActiveStyle.Render(label))
 		} else {
 			parts = append(parts, tabInactiveStyle.Render(label))
 		}
+	}
+	filesLabel := "[F]" + a.msg.TabLabel("files")
+	if a.filesMode {
+		parts = append(parts, tabActiveStyle.Render(filesLabel))
+	} else {
+		parts = append(parts, tabInactiveStyle.Render(filesLabel))
 	}
 	row := strings.Join(parts, " ")
 	if a.searching || a.searchQuery != "" {
@@ -842,6 +907,7 @@ func (a *App) renderFooter() string {
 		{"e", a.msg.KeyEdit},
 		{"l", a.msg.KeyLogs},
 		{"c", a.msg.KeyShell},
+		{"f", a.msg.KeyFiles},
 		{"s", a.msg.KeyStop},
 		{"R", a.msg.KeyRestart},
 		{"Tab", a.msg.KeyFilter},
@@ -875,6 +941,13 @@ func (a *App) renderModal() string {
 			a.msg.ModalTarget, a.modalTarget.Name, a.modalTarget.SubLabel,
 			a.msg.ModalCmd, truncateDisplay(a.modalTarget.Command, 64),
 			a.msg.ConfirmRstHint)
+	case modalConfirmDelete:
+		content = fmt.Sprintf("%s\n\n%s: %s\n\n%s",
+			lipgloss.NewStyle().Foreground(colorRed).Bold(true).Render(a.msg.FilesConfirmDel),
+			a.msg.ModalTarget, truncateDisplay(a.deleteTarget.path, 64),
+			a.msg.FilesConfirmDelYes)
+	case modalInputPrompt:
+		content = a.renderInputPromptModal()
 	case modalDiag:
 		var b strings.Builder
 		b.WriteString(headerRowStyle.Render(a.msg.DiagTitle) + "\n\n")

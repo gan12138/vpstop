@@ -105,6 +105,44 @@ type Messages struct {
 	StatusStopped      string
 	StatusFailed       string
 	StatusUnknown      string
+
+	// File manager & terminal session box
+	TabFiles           string
+	FilesTreeTitle     string
+	FilesListTitleFmt  string
+	FilesColName       string
+	FilesColSize       string
+	FilesColPerm       string
+	FilesColMod        string
+	FilesEmptyDir      string
+	FilesShellTitleFmt string
+	FilesShellRunning  string
+	FilesShellEmpty    string
+	FilesKeyFocus      string
+	FilesKeyOpen       string
+	FilesKeyCmd        string
+	FilesKeyRename     string
+	FilesKeyNew        string
+	FilesKeyDel        string
+	FilesKeyCopy       string
+	FilesKeyCut        string
+	FilesKeyPaste      string
+	FilesKeyBack       string
+	FilesPromptRename  string
+	FilesPromptNewFile string
+	FilesPromptNewDir  string
+	FilesPromptHint    string
+	FilesConfirmDel    string
+	FilesConfirmDelYes string
+	FilesCopiedFmt     string
+	FilesCutFmt        string
+	FilesPastedFmt     string
+	FilesRenamedFmt    string
+	FilesCreatedFmt    string
+	FilesDeletedFmt    string
+	FilesErrFmt        string
+	FilesClipEmpty     string
+	KeyFiles           string
 }
 
 var msgZH = Messages{
@@ -164,6 +202,7 @@ var msgZH = Messages{
 		"  e              用 $EDITOR 編輯腳本、systemd unit（自動 daemon-reload）或 compose 檔",
 		"  l              全螢幕追蹤即時日誌（journalctl -f / tail -f / docker logs / tmux）",
 		"  c              直接在該進程的工作目錄（CWD）打開互動終端",
+		"  f / F          打開雙欄檔案管理器 + 底部指令會話框（f 從選中進程目錄進入）",
 		"  s / R          停止或重啟選取項目（執行前會彈窗確認防誤觸）",
 		"  r              強制全面刷新（包含快取中的 forever / pm2）",
 		"  d              檢視六大管理器的自動檢測與錯誤診斷資訊",
@@ -201,6 +240,42 @@ var msgZH = Messages{
 	StatusStopped:      "已停止",
 	StatusFailed:       "異常",
 	StatusUnknown:      "未知",
+	TabFiles:           "檔案",
+	FilesTreeTitle:     "導覽樹",
+	FilesListTitleFmt:  "%s (%d 項)",
+	FilesColName:       "名稱",
+	FilesColSize:       "大小",
+	FilesColPerm:       "權限",
+	FilesColMod:        "修改時間",
+	FilesEmptyDir:      "  (此資料夾為空或無符合項目)",
+	FilesShellTitleFmt: "終端會話 (%s)",
+	FilesShellRunning:  " [執行中… Ctrl+C 中斷]",
+	FilesShellEmpty:    "輸入指令並按 Enter 執行（支援 cd 連動上方目錄、Tab 路徑補全、↑↓ 歷史）",
+	FilesKeyFocus:      "切焦點",
+	FilesKeyOpen:       "開啟/編輯",
+	FilesKeyCmd:        "輸指令",
+	FilesKeyRename:     "重命名",
+	FilesKeyNew:        "新建(n/N)",
+	FilesKeyDel:        "刪除",
+	FilesKeyCopy:       "複製",
+	FilesKeyCut:        "剪下",
+	FilesKeyPaste:      "貼上",
+	FilesKeyBack:       "進程管理",
+	FilesPromptRename:  "重新命名為：",
+	FilesPromptNewFile: "新建檔案名稱：",
+	FilesPromptNewDir:  "新建資料夾名稱：",
+	FilesPromptHint:    "按 [Enter] 確認，[Esc] 取消",
+	FilesConfirmDel:    "確認永久刪除？",
+	FilesConfirmDelYes: "按 [y] 確認刪除，[n] 或 [Esc] 取消",
+	FilesCopiedFmt:     "已複製：%s（按 Ctrl+V 貼上）",
+	FilesCutFmt:        "已剪下：%s（按 Ctrl+V 移動）",
+	FilesPastedFmt:     "已完成貼上：%s",
+	FilesRenamedFmt:    "已重新命名為：%s",
+	FilesCreatedFmt:    "已建立：%s",
+	FilesDeletedFmt:    "已刪除：%s",
+	FilesErrFmt:        "檔案操作失敗：%v",
+	FilesClipEmpty:     "剪貼簿是空的（請先 Ctrl+C 複製或 Ctrl+X 剪下）",
+	KeyFiles:           "檔案",
 }
 
 var msgEN = Messages{
@@ -260,6 +335,7 @@ var msgEN = Messages{
 		"  e              Edit script / systemd unit / compose file in $EDITOR",
 		"  l              Open fullscreen live logs (tail -f / journalctl -f / docker logs)",
 		"  c              Open interactive shell in the process working directory (CWD)",
+		"  f / F          Open dual-pane file manager + bottom command box (f uses item CWD)",
 		"  s / R          Stop or Restart selected item (asks confirmation first)",
 		"  r              Force refresh all providers (including cached forever/pm2)",
 		"  d              Show auto-detection diagnostics for all 6 managers",
@@ -297,6 +373,42 @@ var msgEN = Messages{
 	StatusStopped:      "STOPPED",
 	StatusFailed:       "FAILED",
 	StatusUnknown:      "UNKNOWN",
+	TabFiles:           "files",
+	FilesTreeTitle:     "Folders",
+	FilesListTitleFmt:  "%s (%d items)",
+	FilesColName:       "NAME",
+	FilesColSize:       "SIZE",
+	FilesColPerm:       "PERM",
+	FilesColMod:        "MODIFIED",
+	FilesEmptyDir:      "  (empty directory or no match)",
+	FilesShellTitleFmt: "Terminal Session (%s)",
+	FilesShellRunning:  " [running... Ctrl+C to stop]",
+	FilesShellEmpty:    "Type command + Enter (supports cd sync, Tab path complete, Up/Down history)",
+	FilesKeyFocus:      "Focus",
+	FilesKeyOpen:       "Open/Edit",
+	FilesKeyCmd:        "Cmd",
+	FilesKeyRename:     "Rename",
+	FilesKeyNew:        "New(n/N)",
+	FilesKeyDel:        "Delete",
+	FilesKeyCopy:       "Copy",
+	FilesKeyCut:        "Cut",
+	FilesKeyPaste:      "Paste",
+	FilesKeyBack:       "Processes",
+	FilesPromptRename:  "Rename to:",
+	FilesPromptNewFile: "New file name:",
+	FilesPromptNewDir:  "New folder name:",
+	FilesPromptHint:    "Press [Enter] to confirm, [Esc] to cancel",
+	FilesConfirmDel:    "Confirm permanent delete?",
+	FilesConfirmDelYes: "Press [y] to delete, [n] or [Esc] to cancel",
+	FilesCopiedFmt:     "Copied: %s (press Ctrl+V to paste)",
+	FilesCutFmt:        "Cut: %s (press Ctrl+V to move)",
+	FilesPastedFmt:     "Pasted: %s",
+	FilesRenamedFmt:    "Renamed to: %s",
+	FilesCreatedFmt:    "Created: %s",
+	FilesDeletedFmt:    "Deleted: %s",
+	FilesErrFmt:        "File operation failed: %v",
+	FilesClipEmpty:     "Clipboard is empty (use Ctrl+C to copy or Ctrl+X to cut first)",
+	KeyFiles:           "Files",
 }
 
 func getMessages(lang Lang) Messages {
@@ -325,6 +437,8 @@ func (m Messages) TabLabel(tab string) string {
 	switch tab {
 	case "all":
 		return m.TabAll
+	case "files":
+		return m.TabFiles
 	case string(model.ProviderStandalone):
 		return m.TabPorts
 	default:

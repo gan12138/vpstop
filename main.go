@@ -39,7 +39,7 @@ func main() {
 	}
 
 	app := tui.NewApp(reg, *demo, *interval, lang)
-	prog := tea.NewProgram(app, tea.WithAltScreen())
+	prog := tea.NewProgram(app, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	if _, err := prog.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "chachanide error: %v\n", err)
 		os.Exit(1)
