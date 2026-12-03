@@ -23,18 +23,37 @@ func (a *App) enterFilesMode(startDir string) {
 	a.statusMsg = ""
 }
 
+func (a *App) renderHeight() int {
+	if runtime.GOOS == "windows" && a.height > 16 {
+		// Keep 1 safety row above the bottom edge of Windows conhost so the footer
+		// is never clipped by console buffer drift or bottom-row cursor handling.
+		return a.height - 1
+	}
+	return a.height
+}
+
 func (a *App) filesPaneHeights() (dualH, shellH int) {
 	// Reserve 1 header + 1 tabs + 1-2 footer lines
 	footerLines := 1
 	if a.statusMsg != "" {
 		footerLines = 2
 	}
-	avail := max(10, a.height-2-footerLines)
-	shellH = max(5, avail*32/100)
-	if shellH > 12 {
-		shellH = 12
+	avail := a.renderHeight() - 2 - footerLines
+	if avail < 8 {
+		avail = 8
 	}
-	dualH = max(6, avail-shellH)
+	shellH = avail * 30 / 100
+	if shellH < 4 {
+		shellH = 4
+	}
+	if shellH > 11 {
+		shellH = 11
+	}
+	dualH = avail - shellH
+	if dualH < 4 {
+		dualH = 4
+		shellH = max(4, avail-dualH)
+	}
 	return dualH, shellH
 }
 
@@ -66,8 +85,16 @@ func (a *App) renderFilesFooter() string {
 		if a.statusIsErr {
 			st = lipgloss.NewStyle().Foreground(colorRed).Bold(true)
 		}
-		lines = append(lines, " "+st.Render(truncateDisplay(a.statusMsg, safeW-2)))
+		lines = append(lines, " "+st.Render(truncateDisplay(singleLine(a.statusMsg), safeW-2)))
 	}
+	focusLabel := a.msg.FilesFocusList
+	switch a.fm.focus {
+	case focusTree:
+		focusLabel = a.msg.FilesFocusTree
+	case focusShell:
+		focusLabel = a.msg.FilesFocusShell
+	}
+	focusBadge := lipgloss.NewStyle().Foreground(colorPrimary).Bold(true).Render("[" + focusLabel + "]")
 	keys := []struct{ k, v string }{
 		{"Tab", a.msg.FilesKeyFocus},
 		{"Enter", a.msg.FilesKeyOpen},
@@ -82,6 +109,7 @@ func (a *App) renderFilesFooter() string {
 		{"q", a.msg.KeyQuit},
 	}
 	var kb []string
+	kb = append(kb, focusBadge)
 	for _, kv := range keys {
 		kb = append(kb, helpKeyStyle.Render("["+kv.k+"]")+kv.v)
 	}
@@ -309,11 +337,11 @@ func (a *App) handleShellKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if a.shell.input != "" {
 			a.shell.completePath(a.fm.cwd)
 		} else {
-			a.fm.focus = focusTree
+			a.fm.focus = focusList
 		}
 		return a, nil
 	case "shift+tab":
-		a.fm.focus = focusList
+		a.fm.focus = focusTree
 		return a, nil
 	case "ctrl+l":
 		a.shell.lines = nil

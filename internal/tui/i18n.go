@@ -119,6 +119,9 @@ type Messages struct {
 	FilesShellRunning  string
 	FilesShellEmpty    string
 	FilesKeyFocus      string
+	FilesFocusList     string
+	FilesFocusTree     string
+	FilesFocusShell    string
 	FilesKeyOpen       string
 	FilesKeyCmd        string
 	FilesKeyRename     string
@@ -252,6 +255,9 @@ var msgZH = Messages{
 	FilesShellRunning:  " [執行中... Ctrl+C 中斷]",
 	FilesShellEmpty:    "輸入指令並按 Enter 執行（支援 cd 連動上方目錄、Tab 路徑補全、↑↓ 歷史）",
 	FilesKeyFocus:      "切焦點",
+	FilesFocusList:     "清單",
+	FilesFocusTree:     "導覽樹",
+	FilesFocusShell:    "終端",
 	FilesKeyOpen:       "開啟/編輯",
 	FilesKeyCmd:        "輸指令",
 	FilesKeyRename:     "重命名",
@@ -385,6 +391,9 @@ var msgEN = Messages{
 	FilesShellRunning:  " [running... Ctrl+C to stop]",
 	FilesShellEmpty:    "Type command + Enter (supports cd sync, Tab path complete, Up/Down history)",
 	FilesKeyFocus:      "Focus",
+	FilesFocusList:     "List",
+	FilesFocusTree:     "Tree",
+	FilesFocusShell:    "Shell",
 	FilesKeyOpen:       "Open/Edit",
 	FilesKeyCmd:        "Cmd",
 	FilesKeyRename:     "Rename",

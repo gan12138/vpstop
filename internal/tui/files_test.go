@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"chachanide/internal/provider"
@@ -150,6 +151,26 @@ func TestAppFilesViewRender(t *testing.T) {
 			if lw := lipgloss.Width(ln); lw > sz.w {
 				t.Fatalf("%dx%d: line %d width %d exceeds terminal width %d", sz.w, sz.h, idx, lw, sz.w)
 			}
+		}
+		if !strings.Contains(lines[len(lines)-1], "[Tab]") {
+			t.Fatalf("%dx%d: expected bottom footer line to remain visible, got %q", sz.w, sz.h, lines[len(lines)-1])
+		}
+	}
+
+	// Verify repeated Tab focus switches and F mode toggles keep the footer visible and cycle all 3 panes.
+	app.width = 120
+	app.height = 30
+	app.fm.focus = focusList
+	app.shell.input = ""
+	expectedFocus := []fileFocus{focusTree, focusShell, focusList, focusTree, focusShell, focusList}
+	for step, want := range expectedFocus {
+		app.Update(tea.KeyMsg{Type: tea.KeyTab})
+		if app.fm.focus != want {
+			t.Fatalf("tab step %d: expected focus %v, got %v", step, want, app.fm.focus)
+		}
+		out := app.View()
+		if !strings.Contains(out, "[Tab]") {
+			t.Fatalf("tab step %d: footer missing from rendered view", step)
 		}
 	}
 }

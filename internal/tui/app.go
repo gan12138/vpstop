@@ -160,16 +160,26 @@ func (a *App) cmdFetchPreview(item model.ManagedItem) tea.Cmd {
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		changed := msg.Width != a.width || msg.Height != a.height
-		a.width = msg.Width
-		a.height = msg.Height
+		w, h := msg.Width, msg.Height
+		if vw, vh, ok := consoleViewportSize(); ok {
+			w, h = vw, vh
+		}
+		changed := w != a.width || h != a.height
+		a.width = w
+		a.height = h
 		if changed {
 			return a, tea.ClearScreen
 		}
 		return a, nil
 
 	case tickMsg:
-		return a, tea.Batch(a.cmdRefresh(false), a.cmdTick())
+		cmds := []tea.Cmd{a.cmdRefresh(false), a.cmdTick()}
+		if vw, vh, ok := consoleViewportSize(); ok && (vw != a.width || vh != a.height) {
+			a.width = vw
+			a.height = vh
+			cmds = append(cmds, tea.ClearScreen)
+		}
+		return a, tea.Batch(cmds...)
 
 	case refreshResultMsg:
 		a.loading = false
@@ -911,7 +921,7 @@ func (a *App) renderFooter() string {
 		if a.statusIsErr {
 			st = lipgloss.NewStyle().Foreground(colorRed).Bold(true)
 		}
-		lines = append(lines, " "+st.Render(truncateDisplay(a.statusMsg, safeW-2)))
+		lines = append(lines, " "+st.Render(truncateDisplay(singleLine(a.statusMsg), safeW-2)))
 	}
 	keys := []struct{ k, v string }{
 		{"Enter", a.msg.KeyJump},
@@ -986,6 +996,14 @@ func (a *App) renderModal() string {
 
 	box := modalBorderStyle.Render(content)
 	return lipgloss.Place(a.width, a.height, lipgloss.Center, lipgloss.Center, box)
+}
+
+// singleLine collapses CR/LF so status banners never wrap onto extra terminal rows.
+func singleLine(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
+	return s
 }
 
 // truncateDisplay truncates a string by terminal display columns (handling CJK wide runes accurately).
