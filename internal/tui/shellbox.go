@@ -43,10 +43,39 @@ func newShellBox() *shellBox {
 	}
 }
 
+func sanitizeShellLine(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	runes := []rune(s)
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
+		// Strip ANSI CSI escape sequences (\x1b[...letter)
+		if r == 0x1b && i+1 < len(runes) && runes[i+1] == '[' {
+			i += 2
+			for i < len(runes) && !((runes[i] >= 'A' && runes[i] <= 'Z') || (runes[i] >= 'a' && runes[i] <= 'z')) {
+				i++
+			}
+			continue
+		}
+		if r == '\t' {
+			b.WriteString("    ")
+			continue
+		}
+		if r < 0x20 || r == 0x7f {
+			continue
+		}
+		if r == '\uFFFD' {
+			b.WriteByte('?')
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 func (sb *shellBox) appendLines(newLines ...string) {
 	for _, l := range newLines {
-		l = strings.TrimRight(l, "\r")
-		sb.lines = append(sb.lines, l)
+		sb.lines = append(sb.lines, sanitizeShellLine(l))
 	}
 	if len(sb.lines) > maxShellLines {
 		sb.lines = sb.lines[len(sb.lines)-maxShellLines:]
@@ -299,7 +328,7 @@ func (sb *shellBox) render(width, height int, cwd, host string, focused bool, ms
 	if sb.running {
 		titleText += msg.FilesShellRunning
 	}
-	title := headerRowStyle.Render(truncateDisplay(titleText, innerW))
+	title := headerRowStyle.Render(padRightDisplay(truncateDisplay(titleText, innerW), innerW))
 
 	outputRows := max(0, innerH-2)
 	var lines []string
@@ -307,13 +336,13 @@ func (sb *shellBox) render(width, height int, cwd, host string, focused bool, ms
 
 	if len(sb.lines) == 0 {
 		if outputRows > 0 {
-			lines = append(lines, mutedStyle.Render(truncateDisplay(msg.FilesShellEmpty, innerW)))
+			lines = append(lines, mutedStyle.Render(padRightDisplay(truncateDisplay(msg.FilesShellEmpty, innerW), innerW)))
 		}
 	} else if outputRows > 0 {
 		end := max(0, len(sb.lines)-sb.scroll)
 		start := max(0, end-outputRows)
 		for i := start; i < end; i++ {
-			lines = append(lines, truncateDisplay(sb.lines[i], innerW))
+			lines = append(lines, padRightDisplay(truncateDisplay(sb.lines[i], innerW), innerW))
 		}
 	}
 	for len(lines) < innerH-1 {

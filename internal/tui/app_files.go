@@ -441,7 +441,7 @@ func (a *App) runShellCommand(cmdLine string) tea.Cmd {
 		out, err := cmd.CombinedOutput()
 		return shellExecFinishedMsg{
 			cmdLine: cmdLine,
-			output:  string(out),
+			output:  decodeShellOutput(out),
 			err:     err,
 		}
 	}

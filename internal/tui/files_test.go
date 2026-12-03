@@ -109,6 +109,11 @@ func TestShellBoxCDCompletionAndRingBuffer(t *testing.T) {
 	if len(sb.lines) != maxShellLines {
 		t.Fatalf("expected ring buffer capped at %d, got %d", maxShellLines, len(sb.lines))
 	}
+
+	cleaned := sanitizeShellLine("\x1b[32mOK\x1b[0m\tval\r\uFFFD")
+	if cleaned != "OK    val?" {
+		t.Fatalf("sanitizeShellLine mismatch: got %q", cleaned)
+	}
 }
 
 func TestAppFilesViewRender(t *testing.T) {
