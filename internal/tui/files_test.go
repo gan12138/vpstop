@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"chachanide/internal/provider"
 )
 
@@ -109,13 +111,45 @@ func TestShellBoxCDCompletionAndRingBuffer(t *testing.T) {
 }
 
 func TestAppFilesViewRender(t *testing.T) {
+	tmp := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(tmp, "中文資料夾名稱很長測試"), 0o755)
+	_ = os.WriteFile(filepath.Join(tmp, "超長中文檔案名稱測試文件.txt"), []byte("hello"), 0o644)
+
 	reg := provider.NewRegistry(true)
 	app := NewApp(reg, true, 2*time.Second, LangZH)
-	app.width = 110
-	app.height = 32
-	app.enterFilesMode(t.TempDir())
-	out := app.View()
-	if !strings.Contains(out, "chachanide") {
-		t.Fatalf("expected rendered view to contain brand title")
+	app.enterFilesMode(tmp)
+	app.fm.focus = focusShell
+	app.shell.input = "echo 中文輸入測試內容非常長以驗證游標視窗裁切不會破壞版面"
+	app.shell.cursorPos = len([]rune(app.shell.input))
+
+	sizes := []struct{ w, h int }{
+		{80, 24},
+		{100, 30},
+		{140, 40},
+		{200, 50},
+	}
+	forbidden := []string{"▸", "▾", "★", "●", "…"}
+
+	for _, sz := range sizes {
+		app.width = sz.w
+		app.height = sz.h
+		out := app.View()
+		if !strings.Contains(out, "chachanide") {
+			t.Fatalf("%dx%d: expected rendered view to contain brand title", sz.w, sz.h)
+		}
+		for _, bad := range forbidden {
+			if strings.Contains(out, bad) {
+				t.Fatalf("%dx%d: rendered output contains ambiguous-width glyph %q", sz.w, sz.h, bad)
+			}
+		}
+		lines := strings.Split(out, "\n")
+		if len(lines) > sz.h {
+			t.Fatalf("%dx%d: rendered height %d exceeds terminal height %d", sz.w, sz.h, len(lines), sz.h)
+		}
+		for idx, ln := range lines {
+			if lw := lipgloss.Width(ln); lw > sz.w {
+				t.Fatalf("%dx%d: line %d width %d exceeds terminal width %d", sz.w, sz.h, idx, lw, sz.w)
+			}
+		}
 	}
 }

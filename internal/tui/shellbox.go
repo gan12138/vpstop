@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 )
 
 const (
@@ -323,26 +324,51 @@ func (sb *shellBox) render(width, height int, cwd, host string, focused bool, ms
 		host = "localhost"
 	}
 	promptPrefix := fmt.Sprintf("%s:%s $ ", host, filepath.Base(cwd))
+	truncPrefix := truncateDisplay(promptPrefix, max(8, innerW/3))
+	prefixW := runewidth.StringWidth(truncPrefix)
+	availInputW := max(4, innerW-prefixW)
+
 	runes := []rune(sb.input)
 	pos := max(0, min(sb.cursorPos, len(runes)))
+
+	// Window plain runes first (never run truncateDisplay on ANSI-styled text).
+	startIdx := 0
+	for startIdx < pos && runewidth.StringWidth(string(runes[startIdx:pos])) >= availInputW-1 {
+		startIdx++
+	}
+	endIdx := startIdx
+	usedW := 0
+	for endIdx < len(runes) {
+		rw := runewidth.RuneWidth(runes[endIdx])
+		if usedW+rw > availInputW-1 {
+			break
+		}
+		usedW += rw
+		endIdx++
+	}
+
 	var inputDisplay string
 	if focused {
-		before := string(runes[:pos])
+		visPos := max(0, min(pos-startIdx, endIdx-startIdx))
+		visRunes := runes[startIdx:endIdx]
+		before := string(visRunes[:visPos])
 		curChar := " "
 		after := ""
-		if pos < len(runes) {
-			curChar = string(runes[pos])
-			after = string(runes[pos+1:])
+		if visPos < len(visRunes) {
+			curChar = string(visRunes[visPos])
+			after = string(visRunes[visPos+1:])
 		}
 		cursorStyle := lipgloss.NewStyle().Background(colorPrimary).Foreground(lipgloss.Color("#1A1B26")).Bold(true)
 		inputDisplay = before + cursorStyle.Render(curChar) + after
 	} else {
-		inputDisplay = sb.input
+		inputDisplay = truncateDisplay(sb.input, availInputW)
 	}
 
-	promptLine := lipgloss.NewStyle().Foreground(colorGreen).Bold(true).Render(truncateDisplay(promptPrefix, max(8, innerW/3))) +
-		truncateDisplay(inputDisplay, max(8, innerW-len([]rune(promptPrefix))))
+	promptLine := lipgloss.NewStyle().Foreground(colorGreen).Bold(true).Render(truncPrefix) + inputDisplay
 	lines = append(lines, promptLine)
+	if len(lines) > innerH {
+		lines = lines[:innerH]
+	}
 
 	borderColor := colorBorder
 	if focused {
@@ -353,5 +379,7 @@ func (sb *shellBox) render(width, height int, cwd, host string, focused bool, ms
 		BorderForeground(borderColor).
 		Width(width - 2).
 		Height(innerH).
+		MaxWidth(width).
+		MaxHeight(height).
 		Render(strings.Join(lines, "\n"))
 }

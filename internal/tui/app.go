@@ -160,8 +160,12 @@ func (a *App) cmdFetchPreview(item model.ManagedItem) tea.Cmd {
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		changed := msg.Width != a.width || msg.Height != a.height
 		a.width = msg.Width
 		a.height = msg.Height
+		if changed {
+			return a, tea.ClearScreen
+		}
 		return a, nil
 
 	case tickMsg:
@@ -378,10 +382,10 @@ func (a *App) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			startDir = sel.CWD
 		}
 		a.enterFilesMode(startDir)
-		return a, nil
+		return a, tea.ClearScreen
 	case "F":
 		a.enterFilesMode("")
-		return a, nil
+		return a, tea.ClearScreen
 	case "s":
 		if sel, ok := a.currentItem(); ok {
 			if !sel.Caps.Stop {
@@ -713,11 +717,15 @@ func (a *App) renderHeader() string {
 		}
 	}
 	right := mutedStyle.Render(fmt.Sprintf(a.msg.DetectedFmt, detectedCount))
-	gap := a.width - lipgloss.Width(brand) - lipgloss.Width(stats) - lipgloss.Width(right)
+	safeW := a.renderWidth()
+	gap := safeW - lipgloss.Width(brand) - lipgloss.Width(stats) - lipgloss.Width(right)
+	var line string
 	if gap < 1 {
-		return brand + stats
+		line = brand + stats
+	} else {
+		line = brand + stats + strings.Repeat(" ", gap) + right
 	}
-	return brand + stats + strings.Repeat(" ", gap) + right
+	return lipgloss.NewStyle().MaxWidth(safeW).Render(line)
 }
 
 func (a *App) renderTabs() string {
@@ -750,13 +758,14 @@ func (a *App) renderTabs() string {
 		searchBox := lipgloss.NewStyle().Foreground(colorYellow).Bold(true).Render(fmt.Sprintf("  /%s%s", a.searchQuery, cursor))
 		row += searchBox
 	}
-	return row
+	return lipgloss.NewStyle().MaxWidth(a.renderWidth()).Render(row)
 }
 
 func (a *App) renderTable() string {
-	innerW := a.width - 4
-	if innerW < 60 {
-		innerW = 60
+	safeW := a.renderWidth()
+	innerW := safeW - 4
+	if innerW < 50 {
+		innerW = 50
 	}
 	colType := 16
 	colState := 8
@@ -836,14 +845,15 @@ func (a *App) renderTable() string {
 		lines = append(lines, "")
 	}
 
-	return panelBorderStyle.Width(a.width - 2).Render(strings.Join(lines, "\n"))
+	return panelBorderStyle.Width(safeW - 2).MaxWidth(safeW).Render(strings.Join(lines, "\n"))
 }
 
 func (a *App) renderDetailPanel() string {
-	innerW := a.width - 4
+	safeW := a.renderWidth()
+	innerW := safeW - 4
 	sel, ok := a.currentItem()
 	if !ok {
-		return panelBorderStyle.Width(a.width - 2).Render(mutedStyle.Render(a.msg.NoSelected))
+		return panelBorderStyle.Width(safeW - 2).MaxWidth(safeW).Render(mutedStyle.Render(a.msg.NoSelected))
 	}
 
 	pidStr := "-"
@@ -890,17 +900,18 @@ func (a *App) renderDetailPanel() string {
 		previewLines = append(previewLines, "")
 	}
 
-	return panelBorderStyle.Width(a.width - 2).Render(strings.Join(previewLines, "\n"))
+	return panelBorderStyle.Width(safeW - 2).MaxWidth(safeW).Render(strings.Join(previewLines, "\n"))
 }
 
 func (a *App) renderFooter() string {
+	safeW := a.renderWidth()
 	var lines []string
 	if a.statusMsg != "" {
 		st := statusMsgStyle
 		if a.statusIsErr {
 			st = lipgloss.NewStyle().Foreground(colorRed).Bold(true)
 		}
-		lines = append(lines, " "+st.Render(truncateDisplay(a.statusMsg, a.width-2)))
+		lines = append(lines, " "+st.Render(truncateDisplay(a.statusMsg, safeW-2)))
 	}
 	keys := []struct{ k, v string }{
 		{"Enter", a.msg.KeyJump},
@@ -922,7 +933,7 @@ func (a *App) renderFooter() string {
 	for _, kv := range keys {
 		kb = append(kb, helpKeyStyle.Render("["+kv.k+"]")+kv.v)
 	}
-	lines = append(lines, " "+strings.Join(kb, " "))
+	lines = append(lines, lipgloss.NewStyle().MaxWidth(safeW).Render(" "+strings.Join(kb, " ")))
 	return strings.Join(lines, "\n")
 }
 
@@ -978,6 +989,7 @@ func (a *App) renderModal() string {
 }
 
 // truncateDisplay truncates a string by terminal display columns (handling CJK wide runes accurately).
+// Uses ASCII ".." instead of Unicode "…" to avoid East-Asian Ambiguous width drift on Windows conhost.
 func truncateDisplay(s string, maxCols int) string {
 	if maxCols <= 0 {
 		return ""
@@ -985,7 +997,10 @@ func truncateDisplay(s string, maxCols int) string {
 	if runewidth.StringWidth(s) <= maxCols {
 		return s
 	}
-	return runewidth.Truncate(s, maxCols, "…")
+	if maxCols <= 2 {
+		return runewidth.Truncate(s, maxCols, "")
+	}
+	return runewidth.Truncate(s, maxCols, "..")
 }
 
 // padRightDisplay right-pads a string to exact terminal display columns.

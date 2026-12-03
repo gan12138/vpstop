@@ -455,6 +455,10 @@ func (fm *fileManager) renderDualPane(totalWidth, paneHeight int, msg Messages) 
 		treeW = 36
 	}
 	listW := totalWidth - treeW
+	if listW < 24 {
+		listW = 24
+		treeW = max(16, totalWidth-listW)
+	}
 
 	left := fm.renderTreePane(treeW, paneHeight, msg)
 	right := fm.renderListPane(listW, paneHeight, msg)
@@ -465,7 +469,7 @@ func (fm *fileManager) renderTreePane(boxW, boxH int, msg Messages) string {
 	innerW := max(10, boxW-4)
 	innerH := max(3, boxH-2)
 
-	title := headerRowStyle.Render(truncateDisplay(msg.FilesTreeTitle, innerW))
+	title := headerRowStyle.Render(padRightDisplay(truncateDisplay(msg.FilesTreeTitle, innerW), innerW))
 	visibleRows := max(1, innerH-1)
 
 	if fm.treeCursor < fm.treeScroll {
@@ -481,14 +485,15 @@ func (fm *fileManager) renderTreePane(boxW, boxH int, msg Messages) string {
 	for i := fm.treeScroll; i < end; i++ {
 		n := fm.tree[i]
 		indent := strings.Repeat("  ", n.depth)
-		icon := "▸ "
+		// Pure ASCII icons avoid East-Asian Ambiguous width / missing glyph issues on Windows conhost.
+		icon := "+ "
 		if n.isPin {
-			icon = "★ "
+			icon = "* "
 		} else if n.expanded {
-			icon = "▾ "
+			icon = "- "
 		}
 		if !n.isPin && n.path == fm.cwd {
-			icon = "● "
+			icon = "> "
 		}
 		raw := indent + icon + n.label
 		cell := padRightDisplay(truncateDisplay(raw, innerW), innerW)
@@ -506,6 +511,9 @@ func (fm *fileManager) renderTreePane(boxW, boxH int, msg Messages) string {
 	for len(lines) < innerH {
 		lines = append(lines, "")
 	}
+	if len(lines) > innerH {
+		lines = lines[:innerH]
+	}
 
 	borderColor := colorBorder
 	if fm.focus == focusTree {
@@ -516,6 +524,8 @@ func (fm *fileManager) renderTreePane(boxW, boxH int, msg Messages) string {
 		BorderForeground(borderColor).
 		Width(boxW - 2).
 		Height(innerH).
+		MaxWidth(boxW).
+		MaxHeight(boxH).
 		Render(strings.Join(lines, "\n"))
 }
 
@@ -532,17 +542,19 @@ func (fm *fileManager) renderListPane(boxW, boxH int, msg Messages) string {
 		}
 		titleStr += fmt.Sprintf("  /%s%s", fm.searchQuery, cursor)
 	}
-	title := headerRowStyle.Render(truncateDisplay(titleStr, innerW))
+	title := headerRowStyle.Render(padRightDisplay(truncateDisplay(titleStr, innerW), innerW))
 
-	sizeW, permW, modW := 8, 10, 11
-	nameW := max(10, innerW-sizeW-permW-modW-4)
+	sizeW, permW, modW := 7, 10, 11
+	// Total row width = 2 (prefix) + nameW + 1 + sizeW + 1 + permW + 1 + modW == innerW
+	nameW := max(8, innerW-sizeW-permW-modW-5)
 
-	colHdr := mutedStyle.Render(fmt.Sprintf("  %s %s %s %s",
-		padRightDisplay(msg.FilesColName, nameW),
-		padLeftDisplay(msg.FilesColSize, sizeW),
-		padRightDisplay(msg.FilesColPerm, permW),
-		padRightDisplay(msg.FilesColMod, modW),
-	))
+	colHdrRaw := fmt.Sprintf("  %s %s %s %s",
+		padRightDisplay(truncateDisplay(msg.FilesColName, nameW), nameW),
+		padLeftDisplay(truncateDisplay(msg.FilesColSize, sizeW), sizeW),
+		padRightDisplay(truncateDisplay(msg.FilesColPerm, permW), permW),
+		padRightDisplay(truncateDisplay(msg.FilesColMod, modW), modW),
+	)
+	colHdr := mutedStyle.Render(padRightDisplay(truncateDisplay(colHdrRaw, innerW), innerW))
 
 	visibleRows := max(1, innerH-2)
 	if fm.listCursor < fm.listScroll {
@@ -586,9 +598,9 @@ func (fm *fileManager) renderListPane(boxW, boxH int, msg Messages) string {
 			row := fmt.Sprintf("%s%s %s %s %s",
 				prefix,
 				nameCell,
-				padLeftDisplay(sizeStr, sizeW),
+				padLeftDisplay(truncateDisplay(sizeStr, sizeW), sizeW),
 				padRightDisplay(truncateDisplay(e.modeStr, permW), permW),
-				padRightDisplay(modStr, modW),
+				padRightDisplay(truncateDisplay(modStr, modW), modW),
 			)
 			row = padRightDisplay(truncateDisplay(row, innerW), innerW)
 
@@ -609,6 +621,9 @@ func (fm *fileManager) renderListPane(boxW, boxH int, msg Messages) string {
 	for len(lines) < innerH {
 		lines = append(lines, "")
 	}
+	if len(lines) > innerH {
+		lines = lines[:innerH]
+	}
 
 	borderColor := colorBorder
 	if fm.focus == focusList {
@@ -619,5 +634,7 @@ func (fm *fileManager) renderListPane(boxW, boxH int, msg Messages) string {
 		BorderForeground(borderColor).
 		Width(boxW - 2).
 		Height(innerH).
+		MaxWidth(boxW).
+		MaxHeight(boxH).
 		Render(strings.Join(lines, "\n"))
 }

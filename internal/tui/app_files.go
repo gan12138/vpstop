@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -37,25 +38,35 @@ func (a *App) filesPaneHeights() (dualH, shellH int) {
 	return dualH, shellH
 }
 
+func (a *App) renderWidth() int {
+	if runtime.GOOS == "windows" && a.width > 40 {
+		// Leave 1 column right margin so legacy Windows conhost does not auto-wrap at EOL.
+		return a.width - 1
+	}
+	return a.width
+}
+
 func (a *App) renderFilesView() string {
 	dualH, shellH := a.filesPaneHeights()
+	w := a.renderWidth()
 	var b strings.Builder
-	b.WriteString(a.fm.renderDualPane(a.width, dualH, a.msg))
+	b.WriteString(a.fm.renderDualPane(w, dualH, a.msg))
 	b.WriteByte('\n')
-	b.WriteString(a.shell.render(a.width, shellH, a.fm.cwd, a.host.Hostname, a.fm.focus == focusShell, a.msg))
+	b.WriteString(a.shell.render(w, shellH, a.fm.cwd, a.host.Hostname, a.fm.focus == focusShell, a.msg))
 	b.WriteByte('\n')
 	b.WriteString(a.renderFilesFooter())
 	return b.String()
 }
 
 func (a *App) renderFilesFooter() string {
+	safeW := a.renderWidth()
 	var lines []string
 	if a.statusMsg != "" {
 		st := statusMsgStyle
 		if a.statusIsErr {
 			st = lipgloss.NewStyle().Foreground(colorRed).Bold(true)
 		}
-		lines = append(lines, " "+st.Render(truncateDisplay(a.statusMsg, a.width-2)))
+		lines = append(lines, " "+st.Render(truncateDisplay(a.statusMsg, safeW-2)))
 	}
 	keys := []struct{ k, v string }{
 		{"Tab", a.msg.FilesKeyFocus},
@@ -74,7 +85,8 @@ func (a *App) renderFilesFooter() string {
 	for _, kv := range keys {
 		kb = append(kb, helpKeyStyle.Render("["+kv.k+"]")+kv.v)
 	}
-	lines = append(lines, " "+strings.Join(kb, " "))
+	bar := lipgloss.NewStyle().MaxWidth(safeW).Render(" " + strings.Join(kb, " "))
+	lines = append(lines, bar)
 	return strings.Join(lines, "\n")
 }
 
@@ -116,7 +128,7 @@ func (a *App) handleFilesKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return a, tea.Quit
 	case "F":
 		a.filesMode = false
-		return a, nil
+		return a, tea.ClearScreen
 	case "L":
 		if a.lang == LangZH {
 			a.lang = LangEN

@@ -249,7 +249,7 @@ var msgZH = Messages{
 	FilesColMod:        "修改時間",
 	FilesEmptyDir:      "  (此資料夾為空或無符合項目)",
 	FilesShellTitleFmt: "終端會話 (%s)",
-	FilesShellRunning:  " [執行中… Ctrl+C 中斷]",
+	FilesShellRunning:  " [執行中... Ctrl+C 中斷]",
 	FilesShellEmpty:    "輸入指令並按 Enter 執行（支援 cd 連動上方目錄、Tab 路徑補全、↑↓ 歷史）",
 	FilesKeyFocus:      "切焦點",
 	FilesKeyOpen:       "開啟/編輯",
