@@ -1,0 +1,18 @@
+# Compiled binaries & release artifacts
+/dist/
+*.exe
+*.out
+*.test
+chachanide
+
+# Coverage & debug artifacts
+coverage.txt
+coverage.html
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

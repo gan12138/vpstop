@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -v -race ./...
+
+      - name: Cross-compile smoke check
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/chachanide-linux-amd64 .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/chachanide-linux-arm64 .
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/chachanide-windows-amd64.exe .
+
+      - name: CLI smoke check on Linux
+        run: |
+          chmod +x dist/chachanide-linux-amd64
+          ./dist/chachanide-linux-amd64 --version
+          ./dist/chachanide-linux-amd64 --check
+          ./dist/chachanide-linux-amd64 --demo --check
+          ./dist/chachanide-linux-amd64 --demo --check --lang en
