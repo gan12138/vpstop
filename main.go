@@ -15,7 +15,7 @@ import (
 	"chachanide/internal/tui"
 )
 
-var version = "0.1.0"
+var version = "0.2.0"
 
 func main() {
 	demo := flag.Bool("demo", false, "以內建六大管理器模擬資料啟動演示（Windows/Linux 皆可用）")
